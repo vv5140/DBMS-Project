@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Book Catalog — LibraryMS</title>
+<meta name="description" content="Browse and search our complete book catalog."/>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <a class="navbar-brand" href="catalog.html">
+    <svg viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="14" fill="url(#lg3)"/>
+    <path d="M12 14h6v20h-6z" fill="rgba(255,255,255,0.9)"/>
+    <path d="M20 14h6v20h-6z" fill="rgba(255,255,255,0.7)"/>
+    <path d="M28 14l6 2v16l-6-2z" fill="rgba(255,255,255,0.5)"/>
+    <defs><linearGradient id="lg3" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs></svg>
+    LibraryMS
+  </a>
+  <ul class="nav-links">
+    <li><a href="catalog.html" class="active">Catalog</a></li>
+    <li><a href="dashboard.html">My Library</a></li>
+    <li><a id="nav-admin" href="admin.html" style="display:none">Admin</a></li>
+  </ul>
+  <div class="nav-actions">
+    <div class="notif-bell" onclick="window.location.href='dashboard.html#notifications'" title="Notifications">
+      🔔 <span class="notif-badge" id="notif-badge" style="display:none">0</span>
+    </div>
+    <span id="nav-user" style="font-size:0.875rem;font-weight:600;color:var(--accent-3)"></span>
+    <a id="nav-login" href="index.html" class="btn btn-secondary btn-sm">Sign In</a>
+    <button id="nav-logout" class="btn btn-secondary btn-sm" style="display:none">Sign Out</button>
+  </div>
+</nav>
+
+<!-- Hero -->
+<div class="page-hero" style="padding:2.5rem 2rem 1rem">
+  <h1>Discover Books</h1>
+  <p style="margin-bottom:1.5rem">Search our collection of thousands of books</p>
+  <div class="search-bar">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="search-input" placeholder="Search by title, author, or ISBN…" autocomplete="off"/>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="container">
+  <div class="filters-row" id="category-filters">
+    <button class="filter-chip active" data-cat="">All</button>
+    <!-- Populated dynamically -->
+  </div>
+
+  <!-- Results count -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+    <span id="result-count" style="font-size:0.875rem;color:var(--text-muted)">Loading…</span>
+    <select class="form-control" id="sort-select" style="width:auto;padding:0.4rem 0.8rem;font-size:0.8rem">
+      <option value="title">Sort: Title</option>
+      <option value="rating">Sort: Rating</option>
+      <option value="available">Sort: Available</option>
+    </select>
+  </div>
+
+  <!-- Book Grid -->
+  <div class="book-grid" id="book-grid">
+    <div class="loading-overlay" style="grid-column:1/-1">
+      <div class="spinner"></div>
+      <span>Loading books…</span>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  <div id="pagination" style="display:flex;gap:0.5rem;justify-content:center;margin:2rem 0;flex-wrap:wrap"></div>
+</div>
+
+<div id="toast-container"></div>
+<script src="js/api.js"></script>
+<script>
+  window.ui.initNavbar();
+
+  // State
+  let currentPage = 1;
+  let currentCategory = '';
+  let searchQuery = '';
+  let searchTimer = null;
+  const LIMIT = 12;
+
+  // Load categories
+  async function loadCategories() {
+    const { ok, data } = await window.api.fetch('/books/categories/all');
+    if (!ok) return;
+    const filters = document.getElementById('category-filters');
+    data.categories.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.className = 'filter-chip';
+      btn.dataset.cat = cat.name;
+      btn.textContent = cat.name;
+      filters.appendChild(btn);
+    });
+    filters.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        filters.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        currentCategory = chip.dataset.cat;
+        currentPage = 1;
+        loadBooks();
+      });
+    });
+  }
+
+  // Load books
+  async function loadBooks() {
+    const grid = document.getElementById('book-grid');
+    grid.innerHTML = '<div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div><span>Loading…</span></div>';
+
+    const params = new URLSearchParams({ page: currentPage, limit: LIMIT });
+    if (searchQuery)    params.set('q', searchQuery);
+    if (currentCategory) params.set('category', currentCategory);
+
+    const { ok, data } = await window.api.fetch('/books?' + params);
+    if (!ok) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📚</div><h3>Failed to load books</h3></div>';
+      return;
+    }
+
+    document.getElementById('result-count').textContent = `${data.total} book${data.total !== 1 ? 's' : ''} found`;
+
+    if (!data.books || data.books.length === 0) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🔍</div><h3>No books found</h3><p>Try a different search term or category</p></div>';
+      renderPagination(0, LIMIT);
+      return;
+    }
+
+    grid.innerHTML = '';
+    let books = [...data.books];
+    const sort = document.getElementById('sort-select').value;
+    if (sort === 'rating')    books.sort((a,b) => (b.average_rating||0) - (a.average_rating||0));
+    if (sort === 'available') books.sort((a,b) => b.available_copies - a.available_copies);
+
+    books.forEach(book => {
+      const card = document.createElement('div');
+      card.className = 'book-card';
+      card.onclick = () => window.location.href = `book.html?id=${book.book_id}`;
+      const avail = book.available_copies > 0;
+      card.innerHTML = `
+        <div class="book-cover">
+          <span style="font-size:3.5rem;opacity:0.4">📖</span>
+          <div class="book-cover-overlay"></div>
+          <div class="availability-badge ${avail ? 'badge-available' : 'badge-unavailable'}">
+            ${avail ? `${book.available_copies} avail.` : 'Unavailable'}
+          </div>
+        </div>
+        <div class="book-info">
+          <div class="book-title">${book.title}</div>
+          <div class="book-author">${book.authors || 'Unknown Author'}</div>
+          <div class="book-meta">
+            <div class="stars">${window.ui.renderStars(Math.round(book.average_rating||0))}</div>
+            <span class="copies-count">${book.publication_year||''}</span>
+          </div>
+        </div>`;
+      grid.appendChild(card);
+    });
+
+    renderPagination(data.total, LIMIT);
+  }
+
+  function renderPagination(total, limit) {
+    const pages = Math.ceil(total / limit);
+    const pag = document.getElementById('pagination');
+    pag.innerHTML = '';
+    if (pages <= 1) return;
+    for (let i = 1; i <= pages; i++) {
+      const btn = document.createElement('button');
+      btn.className = `btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-secondary'}`;
+      btn.textContent = i;
+      btn.onclick = () => { currentPage = i; loadBooks(); window.scrollTo({top:0,behavior:'smooth'}); };
+      pag.appendChild(btn);
+    }
+  }
+
+  // Search with debounce
+  document.getElementById('search-input').addEventListener('input', e => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchQuery = e.target.value.trim();
+      currentPage = 1;
+      loadBooks();
+    }, 350);
+  });
+
+  document.getElementById('sort-select').addEventListener('change', loadBooks);
+
+  // Init
+  loadCategories();
+  loadBooks();
+</script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Admin Dashboard — LibraryMS</title>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="catalog.html">
+    <svg viewBox="0 0 48 48" fill="none" width="28" height="28"><rect width="48" height="48" rx="14" fill="url(#lga)"/>
+    <path d="M12 14h6v20h-6z" fill="rgba(255,255,255,0.9)"/>
+    <path d="M20 14h6v20h-6z" fill="rgba(255,255,255,0.7)"/>
+    <path d="M28 14l6 2v16l-6-2z" fill="rgba(255,255,255,0.5)"/>
+    <defs><linearGradient id="lga" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs></svg>
+    LibraryMS Admin
+  </a>
+  <ul class="nav-links">
+    <li><a href="catalog.html">Catalog</a></li>
+    <li><a href="admin.html" class="active">Admin</a></li>
+  </ul>
+  <div class="nav-actions">
+    <span id="nav-user" style="font-size:0.875rem;font-weight:600;color:var(--accent-3)"></span>
+    <a id="nav-login" href="index.html" class="btn btn-secondary btn-sm">Sign In</a>
+    <button id="nav-logout" class="btn btn-secondary btn-sm" style="display:none">Sign Out</button>
+  </div>
+</nav>
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <button class="sidebar-item active" id="sb-overview" onclick="switchTab('overview')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Overview
+    </button>
+    <button class="sidebar-item" id="sb-books" onclick="switchTab('books')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Books
+    </button>
+    <button class="sidebar-item" id="sb-transactions" onclick="switchTab('transactions')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 9V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><rect x="9" y="11" width="12" height="10" rx="2"/><path d="M15 16l-2-2 2-2"/></svg>
+      Transactions
+    </button>
+    <button class="sidebar-item" id="sb-overdue" onclick="switchTab('overdue')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Overdue
+    </button>
+    <button class="sidebar-item" id="sb-reviews" onclick="switchTab('reviews')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      Reviews
+    </button>
+    <button class="sidebar-item" id="sb-users" onclick="switchTab('users')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Users
+    </button>
+    <button class="sidebar-item" id="sb-audit" onclick="switchTab('audit')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Audit Log
+    </button>
+  </aside>
+
+  <main class="dashboard-content">
+
+    <!-- Overview Tab -->
+    <div id="tab-overview">
+      <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:1.5rem">📊 Dashboard Overview</h2>
+      <div class="stats-grid" id="stats-grid">
+        <div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Books Tab -->
+    <div id="tab-books" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">📚 Book Management</h2>
+        <button class="btn btn-primary btn-sm" onclick="window.ui.openModal('add-book-modal')">+ Add Book</button>
+      </div>
+      <div class="table-wrap card" id="books-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Transactions Tab -->
+    <div id="tab-transactions" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">🔄 All Transactions</h2>
+        <select class="form-control" id="txn-status-filter" style="width:auto;padding:0.4rem 0.8rem;font-size:0.8rem" onchange="loadTransactions()">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="returned">Returned</option>
+          <option value="overdue">Overdue</option>
+        </select>
+      </div>
+      <div class="table-wrap card" id="txn-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Overdue Tab -->
+    <div id="tab-overdue" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">⚠️ Overdue Books</h2>
+      </div>
+      <div class="table-wrap card" id="overdue-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Reviews Tab -->
+    <div id="tab-reviews" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">⭐ Pending Reviews</h2>
+      </div>
+      <div id="reviews-list">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Users Tab -->
+    <div id="tab-users" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">👥 User Management</h2>
+      </div>
+      <div class="table-wrap card" id="users-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Audit Log Tab -->
+    <div id="tab-audit" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">📄 Audit Log</h2>
+      </div>
+      <div class="table-wrap card" id="audit-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Add Book Modal -->
+<div class="modal-overlay" id="add-book-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title">Add New Book</span>
+      <button class="modal-close" onclick="window.ui.closeModal('add-book-modal')">✕</button>
+    </div>
+    <form id="add-book-form" style="display:flex;flex-direction:column;gap:0.9rem">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.9rem">
+        <div class="form-group"><label class="form-label">ISBN *</label><input class="form-control" type="text" id="b-isbn" required placeholder="978…"/></div>
+        <div class="form-group"><label class="form-label">Publication Year</label><input class="form-control" type="number" id="b-year" min="1000" max="2100" placeholder="2024"/></div>
+      </div>
+      <div class="form-group"><label class="form-label">Title *</label><input class="form-control" type="text" id="b-title" required placeholder="Book title"/></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.9rem">
+        <div class="form-group"><label class="form-label">Language</label><input class="form-control" type="text" id="b-lang" value="English"/></div>
+        <div class="form-group"><label class="form-label">Page Count</label><input class="form-control" type="number" id="b-pages" min="1" placeholder="300"/></div>
+      </div>
+      <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="b-desc" rows="3" placeholder="Book description…"></textarea></div>
+      <div class="form-group"><label class="form-label">Total Copies *</label><input class="form-control" type="number" id="b-copies" min="1" value="1" required/></div>
+      <div style="display:flex;gap:0.75rem;margin-top:0.5rem">
+        <button type="button" class="btn btn-secondary" onclick="window.ui.closeModal('add-book-modal')" style="flex:1">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="flex:1">Add Book</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="js/api.js"></script>
+<script>
+  if (!window.auth.requireAuth()) {}
+  if (!window.auth.requireAdmin()) {}
+  window.ui.initNavbar();
+
+  function switchTab(name) {
+    ['overview','books','transactions','overdue','reviews','users','audit'].forEach(t => {
+      document.getElementById('tab-'+t).style.display = 'none';
+      document.getElementById('sb-'+t)?.classList.remove('active');
+    });
+    document.getElementById('tab-'+name).style.display = 'block';
+    document.getElementById('sb-'+name)?.classList.add('active');
+    const loaders = { overview: loadStats, books: loadBooks, transactions: loadTransactions, overdue: loadOverdue, reviews: loadReviews, users: loadUsers, audit: loadAudit };
+    loaders[name]?.();
+  }
+
+  // Stats
+  async function loadStats() {
+    const { ok, data } = await window.api.fetch('/admin/stats');
+    if (!ok) return;
+    const s = data.stats;
+    document.getElementById('stats-grid').innerHTML = [
+      { icon:'📚', val: s.total_books,        label: 'Total Books',       color: 'var(--accent-3)' },
+      { icon:'👥', val: s.total_users,         label: 'Members',           color: 'var(--accent-blue)' },
+      { icon:'🔄', val: s.active_loans,        label: 'Active Loans',      color: 'var(--accent-teal)' },
+      { icon:'⚠️', val: s.overdue_loans,       label: 'Overdue',           color: 'var(--accent-rose)' },
+      { icon:'⭐', val: s.pending_reviews,      label: 'Pending Reviews',   color: 'var(--accent-amber)' },
+      { icon:'📋', val: s.total_reservations,  label: 'Reservations',      color: 'var(--accent-green)' },
+      { icon:'💰', val: '$'+parseFloat(s.total_fines).toFixed(2), label: 'Total Fines', color: 'var(--accent-rose)' },
+    ].map(item => `
+      <div class="stat-card">
+        <div class="stat-icon">${item.icon}</div>
+        <div class="stat-value" style="color:${item.color}">${item.val}</div>
+        <div class="stat-label">${item.label}</div>
+      </div>`).join('');
+  }
+
+  // Books management
+  async function loadBooks() {
+    const el = document.getElementById('books-table');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/books?limit=50');
+    if (!ok) return;
+    if (!data.books.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📚</div><h3>No books found</h3></div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>Title</th><th>ISBN</th><th>Authors</th><th>Available</th><th>Total</th><th>Rating</th><th>Actions</th></tr></thead>
+      <tbody>${data.books.map(b => `<tr>
+        <td><a href="book.html?id=${b.book_id}" style="font-weight:600;font-size:0.875rem">${b.title}</a></td>
+        <td style="font-size:0.8rem;color:var(--text-muted)">${b.isbn}</td>
+        <td style="font-size:0.8rem">${b.authors||'—'}</td>
+        <td><span class="${b.available_copies > 0 ? 'badge badge-success' : 'badge badge-danger'}">${b.available_copies}</span></td>
+        <td>${b.total_copies}</td>
+        <td><span class="stars">${b.average_rating ? '★ '+b.average_rating : '—'}</span></td>
+        <td>
+          <button class="btn btn-secondary btn-sm" onclick="window.location.href='book.html?id=${b.book_id}'">View</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteBook(${b.book_id}, this)">Del</button>
+        </td>
+      </tr>`).join('')}</tbody></table>`;
+  }
+
+  async function deleteBook(id, btn) {
+    if (!confirm('Delete this book? This cannot be undone.')) return;
+    btn.disabled = true;
+    const { ok, data } = await window.api.fetch(`/books/${id}`, { method: 'DELETE' });
+    if (ok) { window.ui.toast('Book deleted', 'info'); loadBooks(); }
+    else { window.ui.toast(data.message, 'error'); btn.disabled = false; }
+  }
+
+  document.getElementById('add-book-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { ok, data } = await window.api.fetch('/books', {
+      method: 'POST',
+      body: JSON.stringify({
+        isbn: document.getElementById('b-isbn').value,
+        title: document.getElementById('b-title').value,
+        publication_year: document.getElementById('b-year').value || null,
+        description: document.getElementById('b-desc').value,
+        language: document.getElementById('b-lang').value,
+        page_count: document.getElementById('b-pages').value || null,
+        total_copies: parseInt(document.getElementById('b-copies').value)
+      })
+    });
+    window.ui.closeModal('add-book-modal');
+    if (ok) { window.ui.toast('Book added successfully!', 'success'); loadBooks(); }
+    else window.ui.toast(data.message || 'Failed to add book', 'error');
+  });
+
+  // Transactions
+  async function loadTransactions() {
+    const el = document.getElementById('txn-table');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const status = document.getElementById('txn-status-filter')?.value || '';
+    const { ok, data } = await window.api.fetch('/transactions' + (status ? `?status=${status}` : ''));
+    if (!ok) return;
+    el.innerHTML = `<table>
+      <thead><tr><th>User</th><th>Book</th><th>Barcode</th><th>Checkout</th><th>Due</th><th>Status</th><th>Fine</th></tr></thead>
+      <tbody>${data.transactions.map(t => `<tr>
+        <td><div style="font-weight:600;font-size:0.875rem">${t.borrower}</div><div style="font-size:0.75rem;color:var(--text-muted)">${t.email}</div></td>
+        <td style="font-size:0.875rem">${t.title}</td>
+        <td style="font-size:0.75rem;color:var(--text-muted)">${t.barcode||'—'}</td>
+        <td style="font-size:0.8rem">${window.ui.formatDate(t.checkout_date)}</td>
+        <td style="font-size:0.8rem">${window.ui.formatDate(t.due_date)}</td>
+        <td>${window.ui.statusBadge(t.status)}</td>
+        <td>${t.fine_amount > 0 ? `<span style="color:var(--accent-rose)">$${parseFloat(t.fine_amount).toFixed(2)}</span>` : '—'}</td>
+      </tr>`).join('')}</tbody></table>`;
+  }
+
+  // Overdue
+  async function loadOverdue() {
+    const el = document.getElementById('overdue-table');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/admin/overdue');
+    if (!ok) return;
+    if (!data.overdue.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div><h3>No overdue books</h3></div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>Borrower</th><th>Book</th><th>Due Date</th><th>Days Overdue</th><th>Fine</th></tr></thead>
+      <tbody>${data.overdue.map(r => `<tr>
+        <td><div style="font-weight:600;font-size:0.875rem">${r.borrower_name}</div><div style="font-size:0.75rem;color:var(--text-muted)">${r.borrower_email}</div></td>
+        <td style="font-size:0.875rem">${r.book_title}</td>
+        <td>${window.ui.formatDate(r.due_date)}</td>
+        <td><span class="badge badge-danger">${r.days_overdue} days</span></td>
+        <td style="color:var(--accent-rose);font-weight:600">$${parseFloat(r.estimated_fine).toFixed(2)}</td>
+      </tr>`).join('')}</tbody></table>`;
+  }
+
+  // Reviews
+  async function loadReviews() {
+    const el = document.getElementById('reviews-list');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/reviews/pending');
+    if (!ok) return;
+    if (!data.reviews.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div><h3>No pending reviews</h3></div>'; return; }
+    el.innerHTML = data.reviews.map(r => `
+      <div class="card" style="margin-bottom:0.75rem;padding:1.25rem">
+        <div style="display:flex;align-items:start;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+          <div>
+            <div style="font-weight:700;font-size:0.875rem">${r.book_title}</div>
+            <div style="font-size:0.8rem;color:var(--accent-3);margin:0.15rem 0">by ${r.reviewer} (${r.email})</div>
+            <div class="stars" style="font-size:0.875rem;margin:0.25rem 0">${window.ui.renderStars(r.rating)}</div>
+            <p style="font-size:0.875rem;color:var(--text-secondary);margin-top:0.5rem">${r.review_text || '<em style="color:var(--text-muted)">No text</em>'}</p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.4rem">
+            <button class="btn btn-success btn-sm" onclick="approveReview(${r.review_id}, this)">✓ Approve</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteReview(${r.review_id}, this)">✕ Delete</button>
+          </div>
+        </div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem">${window.ui.formatDate(r.created_at)}</div>
+      </div>`).join('');
+  }
+
+  async function approveReview(id, btn) {
+    btn.disabled = true;
+    const { ok } = await window.api.fetch(`/reviews/${id}/approve`, { method: 'PUT' });
+    if (ok) { window.ui.toast('Review approved', 'success'); loadReviews(); }
+    else { btn.disabled = false; window.ui.toast('Failed', 'error'); }
+  }
+  async function deleteReview(id, btn) {
+    btn.disabled = true;
+    const { ok } = await window.api.fetch(`/reviews/${id}`, { method: 'DELETE' });
+    if (ok) { window.ui.toast('Review deleted', 'info'); loadReviews(); }
+    else { btn.disabled = false; window.ui.toast('Failed', 'error'); }
+  }
+
+  // Users
+  async function loadUsers() {
+    const el = document.getElementById('users-table');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/admin/users');
+    if (!ok) return;
+    el.innerHTML = `<table>
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active Loans</th><th>Total Borrows</th><th>Fines</th><th>Status</th></tr></thead>
+      <tbody>${data.users.map(u => `<tr>
+        <td style="font-weight:600;font-size:0.875rem">${u.name}</td>
+        <td style="font-size:0.8rem;color:var(--text-muted)">${u.email}</td>
+        <td><span class="badge badge-info">${u.role}</span></td>
+        <td style="text-align:center">${u.active_borrows}</td>
+        <td style="text-align:center">${u.total_borrows}</td>
+        <td>${parseFloat(u.total_fines) > 0 ? `<span style="color:var(--accent-rose)">$${parseFloat(u.total_fines).toFixed(2)}</span>` : '—'}</td>
+        <td><span class="badge ${u.is_active ? 'badge-success' : 'badge-danger'}">${u.is_active ? 'Active' : 'Disabled'}</span></td>
+      </tr>`).join('')}</tbody></table>`;
+  }
+
+  // Audit Log
+  async function loadAudit() {
+    const el = document.getElementById('audit-table');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/admin/audit-log');
+    if (!ok) return;
+    el.innerHTML = `<table>
+      <thead><tr><th>Time</th><th>User</th><th>Table</th><th>Record ID</th><th>Action</th><th>IP</th></tr></thead>
+      <tbody>${data.logs.map(l => `<tr>
+        <td style="font-size:0.75rem;color:var(--text-muted)">${window.ui.formatDate(l.created_at)}</td>
+        <td style="font-size:0.875rem">${l.performed_by || 'System'}</td>
+        <td><code style="background:var(--bg-card);padding:0.1rem 0.4rem;border-radius:4px;font-size:0.75rem">${l.table_name}</code></td>
+        <td style="text-align:center;font-size:0.8rem">${l.record_id}</td>
+        <td><span class="badge ${l.action==='INSERT'?'badge-success':l.action==='DELETE'?'badge-danger':'badge-info'}">${l.action}</span></td>
+        <td style="font-size:0.75rem;color:var(--text-muted)">${l.ip_address||'—'}</td>
+      </tr>`).join('')}</tbody></table>`;
+  }
+
+  loadStats();
+</script>
+</body>
+</html>

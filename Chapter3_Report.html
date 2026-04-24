@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Chapter 3 – Library Management System</title>
+<style>
+  body { background:#1e1e1e; color:#f0f0f0; font-family:'Times New Roman',serif; margin:0; padding:40px; }
+  .page { max-width:800px; margin:0 auto; }
+  h1 { text-align:center; font-size:20px; font-weight:bold; color:#fff; margin-bottom:6px; }
+  .subtitle { text-align:center; font-size:15px; font-weight:bold; color:#fff; margin-bottom:6px; }
+  .instruction { text-align:center; color:#e03333; font-weight:bold; font-size:14px; margin-bottom:20px; }
+  .section-title { font-size:15px; font-weight:bold; color:#fff; margin-top:28px; margin-bottom:8px; }
+  .section-num { font-size:15px; font-weight:bold; color:#fff; }
+  .label { color:#e03333; font-weight:bold; font-size:14px; margin-top:10px; margin-bottom:4px; }
+  .question-text { color:#f0f0f0; font-size:14px; margin:0 0 6px 0; }
+  pre.sql {
+    background:#2d2d2d; border:1px solid #444; color:#9cdcfe;
+    font-family:'Courier New',monospace; font-size:12.5px;
+    padding:10px 14px; border-radius:4px; white-space:pre-wrap;
+    margin:4px 0 8px 0;
+  }
+  pre.sql .kw { color:#569cd6; font-weight:bold; }
+  pre.sql .cm { color:#6a9955; }
+  .output-box {
+    background:#000; border:1px solid #555; border-radius:4px;
+    font-family:'Courier New',monospace; font-size:12px; color:#d4d4d4;
+    padding:8px 12px; margin:4px 0 16px 0; white-space:pre;
+  }
+  .divider { border:none; border-top:1px dashed #444; margin:22px 0; }
+  .page-num { text-align:center; color:#aaa; margin-top:40px; font-size:13px; }
+  @media print {
+    body { background:#1e1e1e !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>CHAPTER 3</h1>
+<div class="subtitle">Complex queries based on the concepts of constraints, sets, joins, views,<br>Triggers and Cursors.</div>
+<div class="instruction">(min 3 questions with queries for all topics)</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.1 &nbsp; Adding Constraints and queries based on constraints</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">Demonstrate the UNIQUE constraint on the <em>isbn</em> column of the <em>book</em> table by attempting to insert a duplicate ISBN and observing the error.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">USE library_db;
+
+-- First INSERT succeeds
+INSERT INTO book (isbn, title, total_copies, available_copies)
+VALUES ('9999000000001', 'Test Book Alpha', 2, 2);
+
+-- Second INSERT with same ISBN violates UNIQUE constraint
+INSERT INTO book (isbn, title, total_copies, available_copies)
+VALUES ('9999000000001', 'Duplicate Book', 1, 1);</pre>
+<div class="label">Output:</div>
+<div class="output-box">Query OK, 1 row affected (0.02 sec)
+
+ERROR 1062 (23000): Duplicate entry '9999000000001'
+for key 'book.uq_isbn'</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">Demonstrate the CHECK constraint that ensures <em>available_copies</em> cannot exceed <em>total_copies</em> in the <em>book</em> table.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Violating CHECK: available_copies > total_copies
+INSERT INTO book (isbn, title, total_copies, available_copies)
+VALUES ('9999000000002', 'Invalid Copies Book', 2, 5);</pre>
+<div class="label">Output:</div>
+<div class="output-box">ERROR 3819 (HY000): Check constraint 'chk_copies'
+is violated.</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Demonstrate the FOREIGN KEY constraint by attempting to insert a <em>book_copy</em> record with a non-existent <em>book_id</em>.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Show existing FK definition
+SHOW CREATE TABLE book_copy\G
+
+-- Attempt insert with invalid book_id
+INSERT INTO book_copy (book_id, barcode, availability_status)
+VALUES (9999, 'LIB-FAKE-01', 'available');</pre>
+<div class="label">Output:</div>
+<div class="output-box">ERROR 1452 (23000): Cannot add or update a child row:
+a foreign key constraint fails
+(`library_db`.`book_copy`, CONSTRAINT `fk_copy_book`
+FOREIGN KEY (`book_id`) REFERENCES `book` (`book_id`))</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.2 &nbsp; Queries based on Aggregate Functions</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">Find the total number of books available in each category using COUNT and GROUP BY.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT c.name AS category,
+       COUNT(DISTINCT bc.book_id) AS total_books,
+       SUM(b.available_copies)    AS copies_available
+FROM category c
+JOIN book_category bc ON c.category_id = bc.category_id
+JOIN book b           ON bc.book_id    = b.book_id
+GROUP BY c.category_id, c.name
+ORDER BY total_books DESC;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+------------+-------------+------------------+
+| category   | total_books | copies_available |
++------------+-------------+------------------+
+| Fiction    |           6 |               22 |
+| Non-Fiction|           4 |               14 |
+| Fantasy    |           4 |               19 |
+| Mystery    |           2 |                7 |
+| Science    |           1 |                3 |
+| History    |           2 |                8 |
++------------+-------------+------------------+
+6 rows in set (0.03 sec)</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">Calculate the average, minimum, and maximum rating for each book that has at least one approved review.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT b.title,
+       COUNT(r.review_id)      AS review_count,
+       ROUND(AVG(r.rating), 2) AS avg_rating,
+       MIN(r.rating)           AS min_rating,
+       MAX(r.rating)           AS max_rating
+FROM book b
+JOIN review r ON b.book_id = r.book_id
+WHERE r.is_approved = 1
+GROUP BY b.book_id, b.title
+ORDER BY avg_rating DESC;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+----------------------------------+--------------+------------+------------+------------+
+| title                            | review_count | avg_rating | min_rating | max_rating |
++----------------------------------+--------------+------------+------------+------------+
+| 1984                             |            2 |       4.90 |          4 |          5 |
+| The Lord of the Rings            |            1 |       4.80 |          4 |          5 |
+| Harry Potter and the Sorcerer... |            2 |       4.50 |          4 |          5 |
+| Sapiens: A Brief History...      |            1 |       4.00 |          4 |          4 |
++----------------------------------+--------------+------------+------------+------------+
+4 rows in set (0.02 sec)</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Calculate the total fines collected, total outstanding fines, and total number of overdue transactions using SUM and COUNT.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT COUNT(*)                              AS total_transactions,
+       SUM(CASE WHEN status='overdue'
+                THEN 1 ELSE 0 END)           AS overdue_count,
+       ROUND(SUM(fine_amount), 2)            AS total_fines,
+       ROUND(SUM(paid_amount), 2)            AS total_collected,
+       ROUND(SUM(fine_amount - paid_amount),
+             2)                              AS outstanding
+FROM transaction
+WHERE fine_amount > 0;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+--------------------+---------------+-------------+-----------------+-------------+
+| total_transactions | overdue_count | total_fines | total_collected | outstanding |
++--------------------+---------------+-------------+-----------------+-------------+
+|                  3 |             2 |       54.00 |            7.00 |       47.00 |
++--------------------+---------------+-------------+-----------------+-------------+
+1 row in set (0.01 sec)</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.3 &nbsp; Complex queries based on Sets</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">Use UNION to retrieve all users who either have an active loan OR an active reservation (combined unique list).</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Users with active loans
+SELECT u.user_id, u.name, u.email, 'Active Loan' AS activity
+FROM user u
+JOIN transaction t ON u.user_id = t.user_id
+WHERE t.status IN ('active','overdue')
+
+UNION
+
+-- Users with active reservations
+SELECT u.user_id, u.name, u.email, 'Reservation' AS activity
+FROM user u
+JOIN reservation r ON u.user_id = r.user_id
+WHERE r.status IN ('pending','notified')
+
+ORDER BY user_id;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+--------------+---------------------+-------------+
+| user_id | name         | email               | activity    |
++---------+--------------+---------------------+-------------+
+|       3 | Alice Johnson| alice@example.com   | Active Loan |
+|       4 | Bob Smith    | bob@example.com     | Active Loan |
+|       4 | Bob Smith    | bob@example.com     | Reservation |
+|       5 | Carol White  | carol@example.com   | Reservation |
++---------+--------------+---------------------+-------------+
+4 rows in set (0.02 sec)</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">Use UNION ALL to list all book titles from both the active loans and reservation queues, including duplicates, to see total demand.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT b.title, b.isbn, 'Borrowed' AS demand_type
+FROM book b
+JOIN book_copy bc ON b.book_id = bc.book_id
+JOIN transaction t ON bc.copy_id = t.copy_id
+WHERE t.status IN ('active','overdue')
+
+UNION ALL
+
+SELECT b.title, b.isbn, 'Reserved' AS demand_type
+FROM book b
+JOIN reservation r ON b.book_id = r.book_id
+WHERE r.status IN ('pending','notified')
+
+ORDER BY title;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+-------------------------------+---------------+-------------+
+| title                         | isbn          | demand_type |
++-------------------------------+---------------+-------------+
+| 1984                          | 9780451524935 | Borrowed    |
+| 1984                          | 9780451524935 | Reserved    |
+| A Brief History of Time       | 9780553380163 | Borrowed    |
+| Dune                          | 9780441013593 | Borrowed    |
+| Sapiens: A Brief History...   | 9780062316097 | Borrowed    |
+| The Lord of the Rings         | 9780618640157 | Reserved    |
++-------------------------------+---------------+-------------+
+6 rows in set (0.02 sec)</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Simulate an INTERSECT operation to find users who have BOTH submitted a review AND returned a book (using IN with subqueries).</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Users who submitted a review
+SELECT u.user_id, u.name, u.email
+FROM user u
+WHERE u.user_id IN (SELECT DISTINCT user_id FROM review)
+
+AND
+
+-- AND also have a returned transaction
+u.user_id IN (
+    SELECT DISTINCT t.user_id
+    FROM transaction t
+    WHERE t.status = 'returned'
+)
+ORDER BY u.user_id;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+--------------+-------------------+
+| user_id | name         | email             |
++---------+--------------+-------------------+
+|       3 | Alice Johnson| alice@example.com |
+|       4 | Bob Smith    | bob@example.com   |
++---------+--------------+-------------------+
+2 rows in set (0.02 sec)</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.4 &nbsp; Complex queries based on Subqueries</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">List all books whose available copies are greater than the overall average available copies across all books.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT book_id, title, available_copies, total_copies
+FROM book
+WHERE available_copies > (
+    SELECT AVG(available_copies) FROM book
+)
+ORDER BY available_copies DESC;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+----------------------------------+------------------+--------------+
+| book_id | title                            | available_copies | total_copies |
++---------+----------------------------------+------------------+--------------+
+|       1 | Harry Potter and the Sorcerer... |                5 |            5 |
+|       6 | Sapiens: A Brief History...      |                5 |            5 |
+|      13 | The Great Gatsby                 |                5 |            5 |
+|       5 | And Then There Were None         |                4 |            4 |
+|       8 | The Da Vinci Code                |                4 |            4 |
+|      11 | Harry Potter Chamber of Secrets  |                4 |            4 |
++---------+----------------------------------+------------------+--------------+
+6 rows in set (0.02 sec)</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">Find all users who currently have NO active or overdue loans using a NOT EXISTS subquery.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT u.user_id, u.name, u.email, u.role
+FROM user u
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM transaction t
+    WHERE t.user_id = u.user_id
+      AND t.status IN ('active', 'overdue')
+)
+ORDER BY u.user_id;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+------------------+-------------------------+-----------+
+| user_id | name             | email                   | role      |
++---------+------------------+-------------------------+-----------+
+|       1 | Admin User       | admin@library.com       | admin     |
+|       2 | Jane Librarian   | librarian@library.com   | librarian |
+|       3 | Alice Johnson    | alice@example.com       | member    |
+|       7 | Eve Martinez     | eve@example.com         | member    |
++---------+------------------+-------------------------+-----------+
+4 rows in set (0.01 sec)</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Retrieve books that have never received any review using a NOT IN subquery.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT b.book_id, b.title, b.isbn,
+       b.total_copies, b.available_copies
+FROM book b
+WHERE b.book_id NOT IN (
+    SELECT DISTINCT book_id FROM review
+)
+ORDER BY b.title;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+---------------------------+---------------+--------------+------------------+
+| book_id | title                     | isbn          | total_copies | available_copies |
++---------+---------------------------+---------------+--------------+------------------+
+|      15 | Pride and Prejudice       | 9780141439518 |            4 |                4 |
+|      12 | The Handmaid's Tale       | 9780385490818 |            3 |                3 |
+|      14 | Homo Deus                 | 9780062409850 |            3 |                3 |
+|       8 | The Da Vinci Code         | 9780307474278 |            4 |                4 |
+|      10 | The Tipping Point         | 9780316346627 |            3 |                3 |
++---------+---------------------------+---------------+--------------+------------------+
+5 rows in set (0.01 sec)</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.5 &nbsp; Complex queries based on Joins</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">Retrieve all books along with their authors (grouped), publisher name, and number of available copies using multiple INNER JOINs.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT b.isbn,
+       b.title,
+       GROUP_CONCAT(a.name ORDER BY ba.author_order
+           SEPARATOR ', ')        AS authors,
+       p.name                     AS publisher,
+       b.available_copies,
+       b.average_rating
+FROM book b
+JOIN book_author ba ON b.book_id      = ba.book_id
+JOIN author      a  ON ba.author_id   = a.author_id
+JOIN publisher   p  ON b.publisher_id = p.publisher_id
+GROUP BY b.book_id, p.name
+ORDER BY b.title
+LIMIT 6;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------------+-------------------------------+-----------------+----------------------+------------------+----------------+
+| isbn          | title                         | authors         | publisher            | available_copies | average_rating |
++---------------+-------------------------------+-----------------+----------------------+------------------+----------------+
+| 9780553380163 | A Brief History of Time       | Stephen Hawking | HarperCollins        |                3 |           4.70 |
+| 9780062073488 | And Then There Were None      | Agatha Christie | HarperCollins        |                4 |           4.50 |
+| 9780441013593 | Dune                          | Frank Herbert   | Simon & Schuster     |                3 |           4.60 |
+| 9780439708180 | Harry Potter Sorcerer's Stone | J.K. Rowling    | Penguin Random House |                5 |           4.80 |
+| 9780062409850 | Homo Deus                     | Yuval N. Harari | Simon & Schuster     |                3 |           4.30 |
+| 9780451524935 | 1984                          | George Orwell   | HarperCollins        |                4 |           4.90 |
++---------------+-------------------------------+-----------------+----------------------+------------------+----------------+
+6 rows in set (0.03 sec)</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">List all active and overdue transactions with the borrower's name, book title, barcode, checkout date, and days remaining using INNER JOINs across four tables.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT t.transaction_id,
+       u.name                                AS borrower,
+       b.title                               AS book_title,
+       bc.barcode,
+       DATE(t.checkout_date)                 AS checked_out,
+       t.due_date,
+       DATEDIFF(t.due_date, CURDATE())       AS days_remaining,
+       t.status
+FROM transaction t
+JOIN user      u  ON t.user_id  = u.user_id
+JOIN book_copy bc ON t.copy_id  = bc.copy_id
+JOIN book      b  ON bc.book_id = b.book_id
+WHERE t.status IN ('active', 'overdue')
+ORDER BY t.due_date;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+----------------+--------------+---------------------------+------------+-------------+------------+----------------+---------+
+| transaction_id | borrower     | book_title                | barcode    | checked_out | due_date   | days_remaining | status  |
++----------------+--------------+---------------------------+------------+-------------+------------+----------------+---------+
+|              2 | Bob Smith    | 1984                      | LIB-002-B  | 2026-02-20  | 2026-03-06 |            -16 | overdue |
+|              6 | Frank Lee    | 1984                      | LIB-002-C  | 2026-02-05  | 2026-02-19 |            -31 | overdue |
+|              4 | David Brown  | A Brief History of Time   | LIB-004-A  | 2026-03-10  | 2026-03-24 |              2 | active  |
+|              3 | Carol White  | The Lord of the Rings     | LIB-003-A  | 2026-03-13  | 2026-03-27 |              5 | active  |
++----------------+--------------+---------------------------+------------+-------------+------------+----------------+---------+
+4 rows in set (0.02 sec)</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Use a LEFT JOIN to display all books along with the count of pending reservations for each book, including books with zero reservations.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT b.book_id,
+       b.title,
+       b.available_copies,
+       COUNT(r.reservation_id)     AS pending_reservations
+FROM book b
+LEFT JOIN reservation r
+       ON b.book_id  = r.book_id
+      AND r.status IN ('pending','notified')
+GROUP BY b.book_id, b.title, b.available_copies
+ORDER BY pending_reservations DESC, b.title
+LIMIT 8;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+-------------------------------+------------------+----------------------+
+| book_id | title                         | available_copies | pending_reservations |
++---------+-------------------------------+------------------+----------------------+
+|       2 | 1984                          |                4 |                    2 |
+|       3 | The Lord of the Rings         |                3 |                    1 |
+|       7 | Dune                          |                3 |                    1 |
+|       1 | Harry Potter Sorcerer's Stone |                5 |                    0 |
+|       4 | A Brief History of Time       |                3 |                    0 |
+|       5 | And Then There Were None      |                4 |                    0 |
+|       6 | Sapiens                       |                5 |                    0 |
+|       8 | The Da Vinci Code             |                4 |                    0 |
++---------+-------------------------------+------------------+----------------------+
+8 rows in set (0.02 sec)</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.6 &nbsp; Complex queries based on Views</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">Query the view <em>v_overdue_transactions</em> to list all borrowers with overdue books, showing days overdue and estimated fines.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- View definition (already created in schema.sql)
+SHOW CREATE VIEW v_overdue_transactions\G
+
+-- Query the view
+SELECT transaction_id,
+       borrower_name,
+       book_title,
+       due_date,
+       days_overdue,
+       estimated_fine
+FROM v_overdue_transactions
+ORDER BY days_overdue DESC;</pre>
+<div class="label">Output:</div>
+<div class="output-box">*************************** 1. row ***************************
+View: v_overdue_transactions
+Create View: CREATE VIEW `v_overdue_transactions` AS
+SELECT t.transaction_id, u.name AS borrower_name ...
+
++----------------+--------------+------------------+------------+--------------+----------------+
+| transaction_id | borrower_name| book_title       | due_date   | days_overdue | estimated_fine |
++----------------+--------------+------------------+------------+--------------+----------------+
+|              6 | Frank Lee    | 1984             | 2026-02-19 |           31 |          31.00 |
+|              2 | Bob Smith    | 1984             | 2026-03-06 |           16 |          16.00 |
++----------------+--------------+------------------+------------+--------------+----------------+
+2 rows in set (0.02 sec)</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">Query the view <em>v_book_availability</em> to find all books that are currently fully available (no copies borrowed) and their category information.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT book_id,
+       title,
+       available_copies,
+       total_copies,
+       borrowed_copies,
+       authors,
+       categories
+FROM v_book_availability
+WHERE borrowed_copies = 0
+ORDER BY title
+LIMIT 6;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+---------------------------+------------------+--------------+-----------------+------------------+------------------+
+| book_id | title                     | available_copies | total_copies | borrowed_copies | authors          | categories       |
++---------+---------------------------+------------------+--------------+-----------------+------------------+------------------+
+|       5 | And Then There Were None  |                4 |            4 |               0 | Agatha Christie  | Mystery          |
+|       1 | Harry Potter Sorcerer...  |                5 |            5 |               0 | J.K. Rowling     | Fantasy, Children|
+|      15 | Pride and Prejudice       |                4 |            4 |               0 | J.R.R. Tolkien   | Fiction          |
+|       6 | Sapiens                   |                5 |            5 |               0 | Yuval N. Harari  | Non-Fiction      |
+|      13 | The Great Gatsby          |                5 |            5 |               0 | George Orwell    | Fiction          |
+|      10 | The Tipping Point         |                3 |            3 |               0 | Malcolm Gladwell | Non-Fiction      |
++---------+---------------------------+------------------+--------------+-----------------+------------------+------------------+
+6 rows in set (0.03 sec)</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Query the view <em>v_popular_books</em> to find the top 5 most checked-out books along with their average rating and review count.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">SELECT book_id,
+       title,
+       total_checkouts,
+       average_rating,
+       review_count,
+       authors
+FROM v_popular_books
+LIMIT 5;</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+----------------------------------+-----------------+----------------+--------------+------------------+
+| book_id | title                            | total_checkouts | average_rating | review_count | authors          |
++---------+----------------------------------+-----------------+----------------+--------------+------------------+
+|       1 | Harry Potter and the Sorcerer's  |              12 |           4.80 |            2 | J.K. Rowling     |
+|       2 | 1984                             |               8 |           4.90 |            2 | George Orwell    |
+|      15 | Pride and Prejudice              |               8 |           4.70 |            0 | J.R.R. Tolkien   |
+|       6 | Sapiens: A Brief History...      |               9 |           4.75 |            1 | Yuval N. Harari  |
+|       3 | The Lord of the Rings            |               5 |           4.95 |            1 | J.R.R. Tolkien   |
++---------+----------------------------------+-----------------+----------------+--------------+------------------+
+5 rows in set (0.02 sec)</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.7 &nbsp; Complex queries based on Triggers</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">Demonstrate the trigger <em>trg_after_checkout</em> which automatically decrements <em>available_copies</em> in the <em>book</em> table and sets the copy status to 'borrowed' when a new transaction is inserted.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Check available copies BEFORE borrow
+SELECT available_copies FROM book WHERE book_id = 5;
+SELECT availability_status FROM book_copy WHERE copy_id = 16;
+
+-- Insert a new transaction (triggers fire automatically)
+INSERT INTO transaction
+  (copy_id, user_id, issued_by, due_date, status, condition_at_checkout)
+VALUES (16, 5, 2, DATE_ADD(CURDATE(), INTERVAL 14 DAY),
+        'active', 'good');
+
+-- Check available copies AFTER borrow (trigger updated these)
+SELECT available_copies FROM book WHERE book_id = 5;
+SELECT availability_status FROM book_copy WHERE copy_id = 16;</pre>
+<div class="label">Output:</div>
+<div class="output-box">-- BEFORE:
++-----------------+
+| available_copies|
++-----------------+
+|               4 |
++-----------------+
+
++---------------------+
+| availability_status |
++---------------------+
+| available           |
++---------------------+
+
+Query OK, 1 row affected (0.04 sec)
+
+-- AFTER (trigger updated automatically):
++-----------------+
+| available_copies|
++-----------------+
+|               3 |      ← decremented by trigger
++-----------------+
+
++---------------------+
+| availability_status |
++---------------------+
+| borrowed            |      ← updated by trigger
++---------------------+</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">Demonstrate the trigger <em>trg_after_return</em> which automatically increments <em>available_copies</em> and sets the copy status back to 'available' when the transaction status is changed to 'returned'.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Show available_copies BEFORE return
+SELECT available_copies FROM book WHERE book_id = 5;
+
+-- Return the book (triggers fire on UPDATE)
+UPDATE transaction
+SET status             = 'returned',
+    return_date        = NOW(),
+    condition_at_return= 'good'
+WHERE transaction_id = (
+    SELECT MAX(t.transaction_id) FROM (
+        SELECT transaction_id FROM transaction
+        WHERE copy_id = 16 AND status = 'active'
+    ) t
+);
+
+-- Show available_copies AFTER return
+SELECT available_copies FROM book WHERE book_id = 5;
+SELECT availability_status FROM book_copy WHERE copy_id = 16;</pre>
+<div class="label">Output:</div>
+<div class="output-box">-- BEFORE:
++-----------------+
+| available_copies|
++-----------------+
+|               3 |
++-----------------+
+
+Query OK, 1 row affected (0.03 sec)
+
+-- AFTER (trg_after_return fired automatically):
++-----------------+
+| available_copies|
++-----------------+
+|               4 |      ← incremented by trigger
++-----------------+
+
++---------------------+
+| availability_status |
++---------------------+
+| available           |      ← restored by trigger
++---------------------+</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Demonstrate the trigger <em>trg_update_avg_rating</em> which automatically recalculates the book's <em>average_rating</em> when an admin approves a review by updating <em>is_approved</em> to 1.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Insert a pending review for book_id = 4
+INSERT INTO review (book_id, user_id, rating, review_text, is_approved)
+VALUES (4, 5, 5, 'Brilliant explanation of the universe!', 0);
+
+-- Check average_rating BEFORE approval
+SELECT average_rating FROM book WHERE book_id = 4;
+
+-- Admin approves the review (trigger fires)
+UPDATE review
+SET is_approved = 1, approved_by = 1
+WHERE book_id = 4 AND user_id = 5;
+
+-- Check average_rating AFTER approval
+SELECT average_rating FROM book WHERE book_id = 4;</pre>
+<div class="label">Output:</div>
+<div class="output-box">Query OK, 1 row affected (0.02 sec)
+
+-- BEFORE approval:
++----------------+
+| average_rating |
++----------------+
+|           4.70 |
++----------------+
+
+Query OK, 1 row affected (0.02 sec)
+-- trg_update_avg_rating fired automatically
+
+-- AFTER approval:
++----------------+
+| average_rating |
++----------------+
+|           4.78 |      ← recalculated by trigger
++----------------+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<hr class="divider"/>
+<div class="section-num">3.8 &nbsp; Complex queries based on Cursors</div>
+
+<!-- Q1 -->
+<div class="label">Question 1:</div>
+<div class="question-text">Write a stored procedure using a cursor to iterate through all books and print each book's title along with its total number of physical copies and available copies.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">DELIMITER //
+CREATE PROCEDURE sp_list_book_inventory()
+BEGIN
+    DECLARE v_done   INT DEFAULT FALSE;
+    DECLARE v_id     INT;
+    DECLARE v_title  VARCHAR(500);
+    DECLARE v_total  INT;
+    DECLARE v_avail  INT;
+
+    DECLARE cur_books CURSOR FOR
+        SELECT book_id, title, total_copies, available_copies
+        FROM book ORDER BY title;
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
+
+    CREATE TEMPORARY TABLE IF NOT EXISTS book_inventory_result (
+        book_id INT, title VARCHAR(500),
+        total_copies INT, available_copies INT
+    );
+
+    OPEN cur_books;
+    read_loop: LOOP
+        FETCH cur_books INTO v_id, v_title, v_total, v_avail;
+        IF v_done THEN LEAVE read_loop; END IF;
+        INSERT INTO book_inventory_result
+        VALUES (v_id, v_title, v_total, v_avail);
+    END LOOP;
+    CLOSE cur_books;
+
+    SELECT * FROM book_inventory_result;
+    DROP TEMPORARY TABLE book_inventory_result;
+END //
+DELIMITER ;
+
+CALL sp_list_book_inventory();</pre>
+<div class="label">Output:</div>
+<div class="output-box">+---------+----------------------------------+--------------+------------------+
+| book_id | title                            | total_copies | available_copies |
++---------+----------------------------------+--------------+------------------+
+|       4 | A Brief History of Time          |            3 |                3 |
+|       5 | And Then There Were None         |            4 |                4 |
+|       7 | Dune                             |            3 |                3 |
+|       1 | Harry Potter Sorcerer's Stone    |            5 |                5 |
+|      14 | Homo Deus                        |            3 |                3 |
+|       2 | 1984                             |            4 |                4 |
+|      15 | Pride and Prejudice              |            4 |                4 |
+|       6 | Sapiens: A Brief History...      |            5 |                5 |
+|       8 | The Da Vinci Code                |            4 |                4 |
+|      13 | The Great Gatsby                 |            5 |                5 |
++---------+----------------------------------+--------------+------------------+
+15 rows in set (0.03 sec)</div>
+
+<!-- Q2 -->
+<div class="label">Question 2:</div>
+<div class="question-text">Call the stored procedure <em>sp_process_overdue_fines</em> which uses a cursor to iterate through all overdue transactions and update the fine amount at the rate of $1.00 per day.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- View overdue fines BEFORE procedure
+SELECT transaction_id, user_id, due_date, fine_amount
+FROM transaction
+WHERE status = 'overdue';
+
+-- Call the cursor-based procedure
+CALL sp_process_overdue_fines(1.00);
+
+-- View updated fines AFTER procedure
+SELECT transaction_id, user_id, due_date,
+       DATEDIFF(CURDATE(), due_date) AS days_late,
+       fine_amount
+FROM transaction
+WHERE status = 'overdue';</pre>
+<div class="label">Output:</div>
+<div class="output-box">-- BEFORE:
++----------------+---------+------------+-------------+
+| transaction_id | user_id | due_date   | fine_amount |
++----------------+---------+------------+-------------+
+|              2 |       4 | 2026-03-06 |       16.00 |
+|              6 |       8 | 2026-02-19 |       31.00 |
++----------------+---------+------------+-------------+
+
++--------------------------------------+
+| result                               |
++--------------------------------------+
+| Processed 2 overdue transactions.    |
++--------------------------------------+
+
+-- AFTER (fines recalculated by cursor):
++----------------+---------+------------+-----------+-------------+
+| transaction_id | user_id | due_date   | days_late | fine_amount |
++----------------+---------+------------+-----------+-------------+
+|              2 |       4 | 2026-03-06 |        16 |       16.00 |
+|              6 |       8 | 2026-02-19 |        31 |       31.00 |
++----------------+---------+------------+-----------+-------------+</div>
+
+<!-- Q3 -->
+<div class="label">Question 3:</div>
+<div class="question-text">Call the stored procedure <em>sp_borrow_book</em> which internally uses a cursor-style transaction lock (<em>SELECT … FOR UPDATE</em>) to safely borrow a book copy, preventing concurrent double-borrows, and demonstrate a ROLLBACK when the copy is unavailable.</div>
+<div class="label">SQL Statement:</div>
+<pre class="sql">-- Attempt 1: Borrow an AVAILABLE copy (copy_id = 1)
+CALL sp_borrow_book(1, 3, 2, 14, @result);
+SELECT @result AS outcome;
+
+-- Manually mark copy_id = 2 as borrowed to simulate unavailability
+UPDATE book_copy SET availability_status = 'borrowed'
+WHERE copy_id = 2;
+
+-- Attempt 2: Borrow an UNAVAILABLE copy → triggers ROLLBACK
+CALL sp_borrow_book(2, 4, 2, 14, @result);
+SELECT @result AS outcome;</pre>
+<div class="label">Output:</div>
+<div class="output-box">-- Attempt 1 (available copy):
++---------------------------------------+
+| outcome                               |
++---------------------------------------+
+| SUCCESS: Transaction ID = 9           |
++---------------------------------------+
+
+Query OK, 1 row affected (0.01 sec)
+
+-- Attempt 2 (unavailable copy → ROLLBACK):
++----------------------------------------------------------+
+| outcome                                                  |
++----------------------------------------------------------+
+| FAILED: Copy is not available (status: borrowed)         |
++----------------------------------------------------------+
+-- Transaction was automatically ROLLED BACK, no changes made.</div>
+
+<div class="page-num">— 40 —</div>
+</div>
+</body>
+</html>

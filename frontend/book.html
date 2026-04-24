@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Book Detail — LibraryMS</title>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="catalog.html">
+    <svg viewBox="0 0 48 48" fill="none" width="28" height="28"><rect width="48" height="48" rx="14" fill="url(#lgb)"/>
+    <path d="M12 14h6v20h-6z" fill="rgba(255,255,255,0.9)"/>
+    <path d="M20 14h6v20h-6z" fill="rgba(255,255,255,0.7)"/>
+    <path d="M28 14l6 2v16l-6-2z" fill="rgba(255,255,255,0.5)"/>
+    <defs><linearGradient id="lgb" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs></svg>
+    LibraryMS
+  </a>
+  <ul class="nav-links">
+    <li><a href="catalog.html">Catalog</a></li>
+    <li><a href="dashboard.html">My Library</a></li>
+    <li><a id="nav-admin" href="admin.html" style="display:none">Admin</a></li>
+  </ul>
+  <div class="nav-actions">
+    <div class="notif-bell" onclick="window.location.href='dashboard.html'">🔔 <span class="notif-badge" id="notif-badge" style="display:none">0</span></div>
+    <span id="nav-user" style="font-size:0.875rem;font-weight:600;color:var(--accent-3)"></span>
+    <a id="nav-login" href="index.html" class="btn btn-secondary btn-sm">Sign In</a>
+    <button id="nav-logout" class="btn btn-secondary btn-sm" style="display:none">Sign Out</button>
+  </div>
+</nav>
+
+<div class="container" style="padding-top:2rem;padding-bottom:3rem">
+  <a href="catalog.html" style="font-size:0.875rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:0.3rem;margin-bottom:1.5rem">
+    ← Back to Catalog
+  </a>
+
+  <div id="book-detail">
+    <div class="loading-overlay"><div class="spinner"></div><span>Loading book…</span></div>
+  </div>
+</div>
+
+<!-- Borrow Modal -->
+<div class="modal-overlay" id="borrow-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Confirm Borrow</span>
+      <button class="modal-close" onclick="window.ui.closeModal('borrow-modal')">✕</button>
+    </div>
+    <p style="color:var(--text-secondary);margin-bottom:1.25rem;font-size:0.9rem">
+      Select loan period and confirm. You can renew up to 2 times.
+    </p>
+    <div class="form-group" style="margin-bottom:1.25rem">
+      <label class="form-label">Loan Period</label>
+      <select class="form-control" id="borrow-days">
+        <option value="7">7 days</option>
+        <option value="14" selected>14 days</option>
+        <option value="21">21 days</option>
+      </select>
+    </div>
+    <p id="borrow-copy-info" style="font-size:0.8rem;color:var(--text-muted);margin-bottom:1.25rem"></p>
+    <div style="display:flex;gap:0.75rem">
+      <button class="btn btn-secondary" onclick="window.ui.closeModal('borrow-modal')" style="flex:1">Cancel</button>
+      <button class="btn btn-primary" id="confirm-borrow-btn" style="flex:1">Confirm Borrow</button>
+    </div>
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div class="modal-overlay" id="review-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Write a Review</span>
+      <button class="modal-close" onclick="window.ui.closeModal('review-modal')">✕</button>
+    </div>
+    <div class="form-group" style="margin-bottom:1.25rem">
+      <label class="form-label">Your Rating</label>
+      <div class="star-rating" id="star-picker">
+        <span class="star" data-v="1">★</span>
+        <span class="star" data-v="2">★</span>
+        <span class="star" data-v="3">★</span>
+        <span class="star" data-v="4">★</span>
+        <span class="star" data-v="5">★</span>
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:1.25rem">
+      <label class="form-label">Review (optional)</label>
+      <textarea class="form-control" id="review-text" placeholder="Share your thoughts about this book…"></textarea>
+    </div>
+    <div style="display:flex;gap:0.75rem">
+      <button class="btn btn-secondary" onclick="window.ui.closeModal('review-modal')" style="flex:1">Cancel</button>
+      <button class="btn btn-primary" id="submit-review-btn" style="flex:1">Submit Review</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="js/api.js"></script>
+<script>
+  window.ui.initNavbar();
+  const params = new URLSearchParams(window.location.search);
+  const bookId = params.get('id');
+  let bookData = null;
+  let selectedCopyId = null;
+  let selectedRating = 0;
+
+  if (!bookId) window.location.href = '/catalog.html';
+
+  async function loadBook() {
+    const { ok, data } = await window.api.fetch(`/books/${bookId}`);
+    if (!ok) {
+      document.getElementById('book-detail').innerHTML = '<div class="empty-state"><div class="empty-icon">😕</div><h3>Book not found</h3></div>';
+      return;
+    }
+    bookData = data.book;
+    renderBook(data.book);
+  }
+
+  function renderBook(book) {
+    const user = window.auth.get();
+    const avail = book.available_copies > 0;
+    const avgRating = Math.round(book.average_rating || 0);
+    const reviewsHtml = (book.reviews || []).map(r => `
+      <div class="review-card">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="reviewer">${r.reviewer}</span>
+          <span class="review-date">${window.ui.formatDate(r.created_at)}</span>
+        </div>
+        <div class="stars" style="margin:0.3rem 0">${window.ui.renderStars(r.rating)}</div>
+        <p class="review-text">${r.review_text || ''}</p>
+      </div>`).join('');
+
+    document.getElementById('book-detail').innerHTML = `
+      <div class="book-detail-grid">
+        <div>
+          <div class="book-detail-cover">📖</div>
+          <div style="margin-top:1rem;display:flex;flex-direction:column;gap:0.5rem">
+            ${user ? `
+              <button class="btn btn-primary" id="borrow-btn" ${avail?'':'disabled'} onclick="openBorrowModal()">
+                ${avail ? '📤 Borrow Book' : '📋 Reserve Book'}
+              </button>
+              ${!avail ? `<button class="btn btn-secondary" id="reserve-btn" onclick="reserveBook()">📋 Join Waitlist</button>` : ''}
+              <button class="btn btn-secondary" id="review-btn" onclick="window.ui.openModal('review-modal')">⭐ Write Review</button>
+            ` : `<a href="index.html" class="btn btn-primary">Sign In to Borrow</a>`}
+          </div>
+        </div>
+        <div>
+          <h1 style="font-size:1.8rem;font-weight:800;line-height:1.2;margin-bottom:0.5rem">${book.title}</h1>
+          <p style="color:var(--accent-3);font-weight:600;margin-bottom:0.25rem">${book.authors || 'Unknown Author'}</p>
+          <p style="color:var(--text-muted);font-size:0.875rem;margin-bottom:1.25rem">${book.publisher_name||''} ${book.publication_year ? '· '+book.publication_year : ''}</p>
+
+          <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:0.4rem">
+              <span class="stars" style="font-size:1rem">${window.ui.renderStars(avgRating)}</span>
+              <span style="font-size:0.875rem;color:var(--text-secondary)">${book.average_rating||'No ratings'}</span>
+            </div>
+            <span class="badge ${avail ? 'badge-success' : 'badge-danger'}">${avail ? book.available_copies+' Available' : 'Unavailable'}</span>
+            <span style="font-size:0.8rem;color:var(--text-muted)">${book.page_count ? book.page_count+' pages' : ''}</span>
+            <span style="font-size:0.8rem;color:var(--text-muted)">${book.language||''}</span>
+          </div>
+
+          <div style="margin-bottom:1.5rem">
+            <h3 style="font-size:0.875rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.5rem;text-transform:uppercase;letter-spacing:0.05em">Description</h3>
+            <p style="color:var(--text-secondary);line-height:1.7;font-size:0.9rem">${book.description || 'No description available.'}</p>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:2rem;font-size:0.875rem">
+            <div><span style="color:var(--text-muted)">ISBN:</span> <span>${book.isbn}</span></div>
+            <div><span style="color:var(--text-muted)">Categories:</span> <span>${book.categories||'—'}</span></div>
+            <div><span style="color:var(--text-muted)">Total Copies:</span> <span>${book.total_copies}</span></div>
+            <div><span style="color:var(--text-muted)">Times Borrowed:</span> <span>${book.total_checkouts}</span></div>
+          </div>
+
+          <div>
+            <div class="section-header">
+              <h3 class="section-title">Reviews (${(book.reviews||[]).length})</h3>
+            </div>
+            ${reviewsHtml || '<div class="empty-state" style="padding:2rem 0"><p>No approved reviews yet.</p></div>'}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // Load copy for borrow
+  async function openBorrowModal() {
+    const { ok, data } = await window.api.fetch(`/books/${bookId}/copies`);
+    if (!ok) return window.ui.toast('Could not load copies', 'error');
+    const avail = data.copies.find(c => c.availability_status === 'available');
+    if (!avail) return window.ui.toast('No available copies found', 'error');
+    selectedCopyId = avail.copy_id;
+    document.getElementById('borrow-copy-info').textContent = `Copy: ${avail.barcode || '#'+avail.copy_id} | Shelf: ${avail.location_shelf||'—'} | Condition: ${avail.condition_status}`;
+    window.ui.openModal('borrow-modal');
+  }
+
+  document.getElementById('confirm-borrow-btn').addEventListener('click', async () => {
+    if (!selectedCopyId) return;
+    const days = document.getElementById('borrow-days').value;
+    const btn = document.getElementById('confirm-borrow-btn');
+    btn.disabled = true; btn.textContent = 'Processing…';
+
+    const { ok, data } = await window.api.fetch('/transactions/borrow', {
+      method: 'POST',
+      body: JSON.stringify({ copy_id: selectedCopyId, days: parseInt(days) })
+    });
+
+    window.ui.closeModal('borrow-modal');
+    if (ok) {
+      window.ui.toast(`Book borrowed! Due: ${window.ui.formatDate(data.due_date)}`, 'success');
+      setTimeout(loadBook, 800);
+    } else {
+      window.ui.toast(data.message || 'Borrow failed', 'error');
+    }
+    btn.disabled = false; btn.textContent = 'Confirm Borrow';
+  });
+
+  async function reserveBook() {
+    const { ok, data } = await window.api.fetch('/reservations', {
+      method: 'POST',
+      body: JSON.stringify({ book_id: parseInt(bookId) })
+    });
+    if (ok) window.ui.toast(`Reserved! Queue position: ${data.queue_position}`, 'success');
+    else window.ui.toast(data.message || 'Reservation failed', 'error');
+  }
+
+  // Star picker
+  const stars = document.querySelectorAll('#star-picker .star');
+  stars.forEach(star => {
+    star.addEventListener('mouseover', () => highlightStars(parseInt(star.dataset.v)));
+    star.addEventListener('click', () => { selectedRating = parseInt(star.dataset.v); highlightStars(selectedRating); });
+    star.addEventListener('mouseleave', () => highlightStars(selectedRating));
+  });
+  function highlightStars(n) { stars.forEach((s,i) => s.classList.toggle('active', i < n)); }
+
+  document.getElementById('submit-review-btn').addEventListener('click', async () => {
+    if (!selectedRating) return window.ui.toast('Please select a rating', 'warning');
+    const { ok, data } = await window.api.fetch('/reviews', {
+      method: 'POST',
+      body: JSON.stringify({ book_id: parseInt(bookId), rating: selectedRating, review_text: document.getElementById('review-text').value })
+    });
+    window.ui.closeModal('review-modal');
+    if (ok) window.ui.toast('Review submitted! Pending approval.', 'success');
+    else window.ui.toast(data.message || 'Review failed', 'error');
+  });
+
+  loadBook();
+</script>
+</body>
+</html>

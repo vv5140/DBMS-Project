@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>My Library — LibraryMS</title>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="catalog.html">
+    <svg viewBox="0 0 48 48" fill="none" width="28" height="28"><rect width="48" height="48" rx="14" fill="url(#lgd)"/>
+    <path d="M12 14h6v20h-6z" fill="rgba(255,255,255,0.9)"/>
+    <path d="M20 14h6v20h-6z" fill="rgba(255,255,255,0.7)"/>
+    <path d="M28 14l6 2v16l-6-2z" fill="rgba(255,255,255,0.5)"/>
+    <defs><linearGradient id="lgd" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs></svg>
+    LibraryMS
+  </a>
+  <ul class="nav-links">
+    <li><a href="catalog.html">Catalog</a></li>
+    <li><a href="dashboard.html" class="active">My Library</a></li>
+    <li><a id="nav-admin" href="admin.html" style="display:none">Admin</a></li>
+  </ul>
+  <div class="nav-actions">
+    <div class="notif-bell" onclick="switchTab('notif')">🔔 <span class="notif-badge" id="notif-badge" style="display:none">0</span></div>
+    <span id="nav-user" style="font-size:0.875rem;font-weight:600;color:var(--accent-3)"></span>
+    <a id="nav-login" href="index.html" class="btn btn-secondary btn-sm">Sign In</a>
+    <button id="nav-logout" class="btn btn-secondary btn-sm" style="display:none">Sign Out</button>
+  </div>
+</nav>
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <button class="sidebar-item active" id="sb-loans" onclick="switchTab('loans')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      My Loans
+    </button>
+    <button class="sidebar-item" id="sb-reservations" onclick="switchTab('reservations')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      Reservations
+    </button>
+    <button class="sidebar-item" id="sb-notif" onclick="switchTab('notif')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      Notifications
+    </button>
+    <button class="sidebar-item" id="sb-history" onclick="switchTab('history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      History
+    </button>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="dashboard-content">
+    <!-- User summary -->
+    <div style="margin-bottom:2rem" id="user-summary">
+      <div class="loading-overlay"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Loans Tab -->
+    <div id="tab-loans">
+      <div class="section-header">
+        <h2 class="section-title">📚 Active Loans</h2>
+      </div>
+      <div class="table-wrap card" id="loans-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Reservations Tab -->
+    <div id="tab-reservations" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">📋 My Reservations</h2>
+      </div>
+      <div id="res-list">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Notifications Tab -->
+    <div id="tab-notif" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">🔔 Notifications</h2>
+        <button class="btn btn-secondary btn-sm" onclick="markAllRead()">Mark all read</button>
+      </div>
+      <div class="card" id="notif-list" style="padding:0">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- History Tab -->
+    <div id="tab-history" style="display:none">
+      <div class="section-header">
+        <h2 class="section-title">🕐 Borrow History</h2>
+      </div>
+      <div class="table-wrap card" id="history-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Return Confirm Modal -->
+<div class="modal-overlay" id="return-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Return Book</span>
+      <button class="modal-close" onclick="window.ui.closeModal('return-modal')">✕</button>
+    </div>
+    <p style="color:var(--text-secondary);margin-bottom:1.25rem;font-size:0.9rem">Confirm return. Any applicable fine will be calculated automatically.</p>
+    <div class="form-group" style="margin-bottom:1.25rem">
+      <label class="form-label">Book Condition on Return</label>
+      <select class="form-control" id="return-condition">
+        <option value="new">New</option>
+        <option value="good" selected>Good</option>
+        <option value="fair">Fair</option>
+        <option value="poor">Poor</option>
+        <option value="damaged">Damaged</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:0.75rem">
+      <button class="btn btn-secondary" onclick="window.ui.closeModal('return-modal')" style="flex:1">Cancel</button>
+      <button class="btn btn-success" id="confirm-return-btn" style="flex:1">Confirm Return</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="js/api.js"></script>
+<script>
+  if (!window.auth.requireAuth()) {}
+  window.ui.initNavbar();
+
+  const user = window.auth.get();
+  let returnTxnId = null;
+
+  // Tab switching
+  function switchTab(name) {
+    ['loans','reservations','notif','history'].forEach(t => {
+      document.getElementById('tab-'+t).style.display = 'none';
+      document.getElementById('sb-'+t)?.classList.remove('active');
+    });
+    document.getElementById('tab-'+name).style.display = 'block';
+    document.getElementById('sb-'+name)?.classList.add('active');
+    if (name === 'loans')        loadLoans();
+    if (name === 'reservations') loadReservations();
+    if (name === 'notif')        loadNotifications();
+    if (name === 'history')      loadHistory();
+  }
+
+  // User summary
+  async function loadSummary() {
+    const { ok, data } = await window.api.fetch('/transactions/user/me');
+    if (!ok) return;
+    const active = data.transactions.filter(t => ['active','overdue'].includes(t.status));
+    const overdue = data.transactions.filter(t => t.status === 'overdue');
+    const fines = data.transactions.reduce((s,t) => s + parseFloat(t.fine_amount||0), 0);
+    document.getElementById('user-summary').innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+        <div>
+          <h1 style="font-size:1.5rem;font-weight:800">Welcome back, ${user.name}!</h1>
+          <p style="color:var(--text-muted);font-size:0.875rem">Your library dashboard</p>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon">📚</div><div class="stat-value" style="color:var(--accent-3)">${active.length}</div><div class="stat-label">Active Loans</div></div>
+        <div class="stat-card"><div class="stat-icon">⚠️</div><div class="stat-value" style="color:var(--accent-rose)">${overdue.length}</div><div class="stat-label">Overdue</div></div>
+        <div class="stat-card"><div class="stat-icon">💰</div><div class="stat-value" style="color:var(--accent-amber)">$${fines.toFixed(2)}</div><div class="stat-label">Total Fines</div></div>
+        <div class="stat-card"><div class="stat-icon">📖</div><div class="stat-value" style="color:var(--accent-green)">${data.transactions.length}</div><div class="stat-label">All Borrows</div></div>
+      </div>`;
+  }
+
+  async function loadLoans() {
+    const el = document.getElementById('loans-table');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/transactions/user/me');
+    if (!ok) { el.innerHTML = '<p style="padding:1rem;color:var(--text-muted)">Failed to load</p>'; return; }
+
+    const active = data.transactions.filter(t => ['active','overdue','renewed'].includes(t.status));
+    if (!active.length) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><h3>No active loans</h3><p><a href="catalog.html">Browse the catalog</a> to borrow books.</p></div>';
+      return;
+    }
+    el.innerHTML = `<table>
+      <thead><tr><th>Book</th><th>Due Date</th><th>Status</th><th>Renewals Left</th><th>Fine</th><th>Action</th></tr></thead>
+      <tbody>${active.map(t => {
+        const isOverdue = t.status === 'overdue';
+        const dueDate = new Date(t.due_date);
+        const daysLeft = Math.ceil((dueDate - Date.now()) / 86400000);
+        return `<tr>
+          <td>
+            <div style="font-weight:600;font-size:0.875rem">${t.title}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">${t.authors||''}</div>
+          </td>
+          <td>
+            <div>${window.ui.formatDate(t.due_date)}</div>
+            ${isOverdue ? `<div style="color:var(--accent-rose);font-size:0.75rem">${Math.abs(daysLeft)} days overdue</div>`
+                        : daysLeft <= 3 ? `<div style="color:var(--accent-amber);font-size:0.75rem">Due in ${daysLeft} day${daysLeft!==1?'s':''}</div>` : ''}
+          </td>
+          <td>${window.ui.statusBadge(t.status)}</td>
+          <td style="text-align:center">${t.max_renewals - t.renewal_count}</td>
+          <td>${t.fine_amount > 0 ? `<span style="color:var(--accent-rose)">$${parseFloat(t.fine_amount).toFixed(2)}</span>` : '—'}</td>
+          <td>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+              <button class="btn btn-success btn-sm" onclick="openReturn(${t.transaction_id})">Return</button>
+              ${t.renewal_count < t.max_renewals ? `<button class="btn btn-secondary btn-sm" onclick="renewBook(${t.transaction_id})">Renew</button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('')}</tbody></table>`;
+  }
+
+  async function loadReservations() {
+    const el = document.getElementById('res-list');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/reservations/me');
+    if (!ok) { el.innerHTML = '<p>Failed to load</p>'; return; }
+
+    if (!data.reservations.length) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><h3>No reservations</h3><p>Reserve a book from its detail page when all copies are checked out.</p></div>';
+      return;
+    }
+    el.innerHTML = data.reservations.map(r => `
+      <div class="card" style="display:flex;align-items:center;gap:1rem;margin-bottom:0.75rem;padding:1rem">
+        <div style="font-size:2rem">📖</div>
+        <div style="flex:1">
+          <div style="font-weight:600">${r.title}</div>
+          <div style="font-size:0.8rem;color:var(--accent-3)">${r.authors||''}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem">Queue #${r.queue_position} · Reserved ${window.ui.formatDate(r.reservation_date)}</div>
+        </div>
+        <div>${window.ui.statusBadge(r.status)}</div>
+        ${['pending','notified'].includes(r.status) ? `<button class="btn btn-danger btn-sm" onclick="cancelReservation(${r.reservation_id})">Cancel</button>` : ''}
+      </div>`).join('');
+  }
+
+  async function loadNotifications() {
+    const el = document.getElementById('notif-list');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/notifications/me');
+    if (!ok) { el.innerHTML = '<p style="padding:1rem">Failed to load</p>'; return; }
+
+    if (!data.notifications.length) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">🔕</div><h3>No notifications</h3></div>';
+      return;
+    }
+    el.innerHTML = data.notifications.map(n => `
+      <div class="notif-item ${n.is_read ? '' : 'unread'}" onclick="markRead(${n.notification_id}, this)">
+        ${!n.is_read ? '<div class="notif-dot"></div>' : '<div style="width:8px"></div>'}
+        <div class="notif-body">
+          <h4>${n.title}</h4>
+          <p>${n.message}</p>
+          <div class="notif-time">${window.ui.timeAgo(n.created_at)}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  async function loadHistory() {
+    const el = document.getElementById('history-table');
+    el.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    const { ok, data } = await window.api.fetch('/transactions/user/me');
+    const returned = data.transactions.filter(t => t.status === 'returned');
+    if (!returned.length) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-icon">📖</div><h3>No history yet</h3></div>'; return;
+    }
+    el.innerHTML = `<table>
+      <thead><tr><th>Book</th><th>Borrowed</th><th>Returned</th><th>Fine</th><th>Paid</th></tr></thead>
+      <tbody>${returned.map(t => `<tr>
+        <td><div style="font-weight:600;font-size:0.875rem">${t.title}</div></td>
+        <td>${window.ui.formatDate(t.checkout_date)}</td>
+        <td>${window.ui.formatDate(t.return_date)}</td>
+        <td>${t.fine_amount > 0 ? `$${parseFloat(t.fine_amount).toFixed(2)}` : '—'}</td>
+        <td>${t.is_paid ? '<span class="badge badge-success">Paid</span>' : (t.fine_amount > 0 ? '<span class="badge badge-danger">Unpaid</span>' : '—')}</td>
+      </tr>`).join('')}</tbody></table>`;
+  }
+
+  function openReturn(txnId) { returnTxnId = txnId; window.ui.openModal('return-modal'); }
+
+  document.getElementById('confirm-return-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('confirm-return-btn');
+    btn.disabled = true; btn.textContent = 'Processing…';
+    const { ok, data } = await window.api.fetch('/transactions/return', {
+      method: 'POST',
+      body: JSON.stringify({ transaction_id: returnTxnId, condition: document.getElementById('return-condition').value })
+    });
+    window.ui.closeModal('return-modal');
+    if (ok) {
+      window.ui.toast(data.fine_amount > 0 ? `Book returned. Fine: $${data.fine_amount.toFixed(2)}` : 'Book returned!', 'success');
+      loadLoans(); loadSummary();
+    } else window.ui.toast(data.message || 'Return failed', 'error');
+    btn.disabled = false; btn.textContent = 'Confirm Return';
+  });
+
+  async function renewBook(txnId) {
+    const { ok, data } = await window.api.fetch(`/transactions/${txnId}/renew`, { method: 'POST' });
+    if (ok) { window.ui.toast(`Renewed! New due date: ${window.ui.formatDate(data.new_due_date)}`, 'success'); loadLoans(); }
+    else window.ui.toast(data.message || 'Renewal failed', 'error');
+  }
+
+  async function cancelReservation(id) {
+    const { ok, data } = await window.api.fetch(`/reservations/${id}`, { method: 'DELETE' });
+    if (ok) { window.ui.toast('Reservation cancelled', 'info'); loadReservations(); }
+    else window.ui.toast(data.message, 'error');
+  }
+
+  async function markRead(id, el) {
+    if (!el.classList.contains('unread')) return;
+    el.classList.remove('unread');
+    await window.api.fetch(`/notifications/${id}/read`, { method: 'PUT' });
+  }
+
+  async function markAllRead() {
+    const { ok } = await window.api.fetch('/notifications/read-all', { method: 'PUT' });
+    if (ok) { window.ui.toast('All read', 'info'); loadNotifications(); }
+  }
+
+  // Handle URL hash
+  const hash = window.location.hash.replace('#','');
+  if (hash && ['loans','reservations','notifications','history'].includes(hash)) {
+    switchTab(hash === 'notifications' ? 'notif' : hash);
+  }
+
+  loadSummary();
+  loadLoans();
+</script>
+</body>
+</html>
